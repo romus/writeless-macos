@@ -62,9 +62,12 @@ struct SettingsView: View {
                             .buttonStyle(.link)
                     }
                     Picker("", selection: $preferences.modelID) {
-                        ForEach(WhisperModelCatalog.all) { model in
+                        ForEach(SpeechModelCatalog.whisper) { model in
                             Text(model.displayName).tag(model.id)
                         }
+                        // Set apart so it isn't mistaken for Whisper's Tiny.
+                        Divider()
+                        Text(SpeechModelCatalog.tinyASRName).tag(SpeechModelCatalog.tinyASRID)
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -72,11 +75,16 @@ struct SettingsView: View {
             }
             Divider()
 
-            SettingsRow(title: "Language") {
-                Picker("", selection: $preferences.languageCode) {
+            SettingsRow(
+                title: "Language",
+                subtitle: LanguageCatalog.detectionSubtitle(
+                    forPreference: preferences.languageCode, modelID: preferences.modelID
+                )
+            ) {
+                Picker("", selection: languageSelection) {
                     Text("Automatic").tag(LanguageCatalog.automaticCode)
                     Divider()
-                    ForEach(LanguageCatalog.all) { language in
+                    ForEach(LanguageCatalog.languages(forModelID: preferences.modelID)) { language in
                         Text(language.name).tag(language.code)
                     }
                 }
@@ -158,19 +166,14 @@ struct SettingsView: View {
 
             AdvancedSection(preferences: preferences, state: state, actions: actions)
 
-            HStack {
-                Text("Version \(Bundle.main.shortVersion)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding(.top, 14)
+            LegalFooter()
+                .padding(.top, 14)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
         .frame(width: 420)
         .onChange(of: preferences.shortcut) { _, _ in actions.shortcutChanged() }
-        .onChange(of: preferences.modelID) { _, _ in actions.modelChanged() }
+        .onChange(of: preferences.model) { _, _ in actions.modelChanged() }
         .onChange(of: launchAtLogin) { _, newValue in setLaunchAtLogin(newValue) }
         .onAppear(perform: syncLaunchAtLogin)
     }
@@ -192,6 +195,16 @@ struct SettingsView: View {
                 )
                 actions.inputDeviceChanged()
             }
+        )
+    }
+
+    /// Reads as Automatic when the model doesn't have the stored language, but
+    /// leaves the preference alone, so going back to a model that does have it
+    /// brings it back.
+    private var languageSelection: Binding<String> {
+        Binding(
+            get: { preferences.decodingLanguage ?? LanguageCatalog.automaticCode },
+            set: { preferences.languageCode = $0 }
         )
     }
 
@@ -256,5 +269,9 @@ struct SettingsView: View {
 extension Bundle {
     var shortVersion: String {
         object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    }
+
+    var copyright: String {
+        object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? ""
     }
 }

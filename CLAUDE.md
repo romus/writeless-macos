@@ -42,7 +42,9 @@ draws the settings rows and the pill.
   Settings is open and keeps nothing but the level. `AudioFileReader` decodes an
   audio file to the same 16 kHz mono, a stretch at a time.
 - **`Writeless/Transcription`** — `ModelStore` (files on disk),
-  `TranscriptionEngine` (actor around WhisperKit), `FileTranscriber` (the piecewise
+  `TranscriptionEngine` (actor that owns the model's lifecycle: download, load, clear),
+  `SpeechBackend` and its two actors, `WhisperBackend` (WhisperKit) and `TinyASRBackend`
+  (tinyasr, a C library), `TinyASRDownloader`, `FileTranscriber` (the piecewise
   loop over an audio file) and `ParagraphFormatter`, the one place that talks to
   Apple's Foundation Models.
 - **`Writeless/System`** — permissions, preferences, login item, sounds, logging,
@@ -53,8 +55,9 @@ draws the settings rows and the pill.
 - **`Packages/WritelessCore`** — pure logic, no AppKit and no WhisperKit: shortcut
   model and validation, model, language and input-device catalogs, model folder
   layout, speech gate, transcript cleaner, sentence splitter and paragraph layout,
-  level meter, `PhaseMachine`, and for files `PauseFinder`, `FileTranscriptionProgress`
-  and `TranscriptDestination`. This is where tests live.
+  level meter, `PhaseMachine`, `TinyASRCatalog` and `Gzip`, and for files `PauseFinder`,
+  `FileTranscriptionProgress` and `TranscriptDestination`. This is where tests live.
+- **`Packages/CTinyASR`** — a binary target with the prebuilt tinyasr static library.
 
 Flow: hotkey → `PhaseMachine.decide` → `AppCoordinator` starts `AudioRecorder` →
 stop → `SpeechGate` → `TranscriptionEngine.transcribe` → `TranscriptCleaner` →
@@ -93,19 +96,48 @@ behaviours the code depends on:
 - `WhisperKit.download` resolves successfully when cancelled, returning a partial
   folder, and the VAD path drops per-chunk errors — so check `Task.checkCancellation()`
   and the files on disk afterwards.
-- `WhisperKit` is not Sendable. It is imported in `TranscriptionEngine.swift` only,
+- `WhisperKit` is not Sendable. It is imported in `WhisperBackend.swift` only,
   with `@preconcurrency`, and never leaves that actor.
 - Models: `<base>/models/argmaxinc/whisperkit-coreml/<folder>`, tokenizer at
   `<base>/models/openai/whisper-*`. A `.writeless-ready` marker records the first
   successful load, which is how a slow first Neural Engine specialization is told
   apart from a fast cached load.
 - The Core ML models are memory-mapped once loaded. Deleting them out from under a
-  live pipeline succeeds on APFS and reclaims nothing: `kit` is left reading unlinked
-  inodes. Clearing the cache therefore goes through the actor — drain the in-flight
-  preparation, `unloadModels()`, delete — and only while `phase == .idle`. Nothing is
+  live pipeline succeeds on APFS and reclaims nothing: the backend is left reading unlinked
+  inodes. Clearing the cache therefore goes through the engine — drain the in-flight
+  preparation, `unload()`, delete — and only while `phase == .idle`. Nothing is
   re-downloaded afterwards, so `ModelStatus.missing` has to stay escapable: the first
   dictation starts the download, and `downloadPrompt` puts the same action in Settings
   and in the menu.
+
+**TinyASR** (`dkaraush/tinyasr`, pinned in `scripts/build_tinyasr.sh`; models from
+`TelegramMessenger/TinyASR`, pinned by revision and SHA-256 in `TinyASRCatalog`). Verified:
+
+- Speech that starts on the first sample is lost: a lone "Hello" came back empty until 0.3 s
+  of zeros went in front. `SpeechGate`'s own lead-in is clamped to the start of the recording,
+  so `TinyASRBackend` pads every call itself.
+- Long trailing silence is a risk instead: some packs (sl, hr, bs, id, ms) hear a "thank you"
+  in 1.5 s of it (upstream issue 29), so `FileTranscriber`'s 2 s tail is for WhisperKit only.
+- There is a pack per group of languages, so the *language* decides which files TinyASR needs:
+  `Preferences.model` depends on both preferences, and picking another language can start a
+  download. Two files, the VAD and the language detector, are shared by all packs.
+- A recognition takes exactly one language and never guesses. `tinylid` picks it first, among
+  `TinyASRCatalog.detectedLanguages`: English, Russian and the languages of macOS, whose packs
+  are all loaded. Not all 71: each would need its pack on disk in advance, and close languages
+  get confused. Offered Ukrainian, it heard it in 2 of 50 Russian clips; offered only en and
+  ru it was right on all 100.
+- Words carry a `join` flag when they are written without a space (Chinese, Thai, Khmer).
+- 50 FLEURS clips per language, same clips for both, word error rate: TinyASR 6.1% ru and
+  7.3% en, Whisper Large 4.6% and 4.6%. About 0.1 s per clip against 0.7–0.9 s.
+- The C calls are synchronous and hold the actor, so a dictation during a file job waits for
+  the piece in flight: up to 0.8 s on an M5 Pro.
+- Use the file API, not the live session: sessions drop the first word of a sentence after a
+  commit (upstream issue 30).
+- It is GPL-3.0-or-later, which is why the app is too. Whoever gets the binary has to be able
+  to get the matching source, so the library and the archive of its source are committed side
+  by side in `Packages/CTinyASR`.
+- To update it: move `TINYASR_COMMIT`, run the script (needs cargo), commit both files it
+  writes, and change the commit in `THIRD_PARTY_NOTICES.md`.
 
 **Foundation Models (the Paragraphs toggle).** Whisper has no notion of a paragraph, so
 `ParagraphFormatter` asks the on-device Apple Intelligence model (`FoundationModels`, macOS 26+)

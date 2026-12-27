@@ -386,7 +386,7 @@ final class AppCoordinator {
 
     /// Optional in every sense: off by default, skipped when Apple Intelligence
     /// is not available or the text is too short, and abandoned on any error.
-    /// Whatever happens, the words are Whisper's; only the blank lines are new.
+    /// Whatever happens, the words are the speech model's; only the blank lines are new.
     private func paragraphed(_ text: String, enabled: Bool) async -> String {
         guard enabled, ParagraphFormatter.availability == .available else { return text }
         let (sentences, starts) = await Task.detached(priority: .userInitiated) { () -> ([String], [Int]?) in
