@@ -55,8 +55,8 @@ Open them from the menu, or press ⌘, while it is open.
 | Setting | Notes |
 |---|---|
 | Shortcut | Click, then press a combination. Esc cancels. ⌥-only combinations are refused: macOS never delivers them. |
-| Model | Tiny (77 MB), Base (147 MB), Small (486 MB), Medium (1.5 GB), Large (627 MB, large-v3-turbo — the default, and the best quality for its size). |
-| Language | Automatic detection, or a fixed language when detection keeps guessing wrong on short phrases. |
+| Model | Whisper: Tiny (77 MB), Base (147 MB), Small (486 MB), Medium (1.5 GB), Large (627 MB, large-v3-turbo — the default, and the most accurate for its size). Or [TinyASR](https://github.com/dkaraush/tinyasr) (about 40 MB per group of languages): about ten times faster than Large and somewhat less accurate. |
+| Language | Automatic detection, or a fixed language when detection keeps guessing wrong on short phrases. TinyASR has 71 of Whisper's 100 languages and downloads the file for the one you pick; its automatic detection chooses between English, Russian and your macOS languages. |
 | Paragraphs | Splits a long transcript into paragraphs with Apple Intelligence (macOS 26, Apple silicon). Off by default. |
 | Save files to | Where file transcripts go: next to the recording (falling back to `~/Documents/Writeless` when the recording lives under `~/Library`, in a temporary folder or somewhere read-only), `~/Documents/Writeless`, or a folder of your choice. |
 | Sound on finish | Plays the system "Glass" sound when a transcript is ready. |
@@ -108,5 +108,12 @@ make zip SIGN_IDENTITY="Developer ID Application: …"
 Writeless/            the app: menu bar, settings, pill, audio, transcription
 Packages/WritelessCore/  pure logic (shortcuts, catalogs, speech gate, phase machine) + tests
 Config/               xcconfigs: version, bundle ids, signing
-scripts/              app icon (make icon), Homebrew cask, local signing
+Packages/CTinyASR/    the prebuilt tinyasr library
+scripts/              app icon (make icon), Homebrew cask, local signing, tinyasr build
 ```
+
+## License
+
+© 2026 romus. [GPL-3.0-or-later](LICENSE), from version 2.2.0 on: the app links
+tinyasr, which is under the same license. Everything else it includes or downloads
+is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

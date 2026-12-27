@@ -18,17 +18,18 @@ actor FileTranscriber {
     }
 
     struct Output: Sendable {
-        /// Whisper's text, pieces joined by a space, not yet cleaned.
+        /// The engine's text, pieces joined by a space, not yet cleaned.
         let text: String
         let speechSeconds: Double
     }
 
-    /// Read this much at a time. Each stretch goes to WhisperKit on its own,
-    /// which cuts it further at pauses and decodes the chunks concurrently.
+    /// Read this much at a time. Each stretch goes to the engine on its own;
+    /// WhisperKit cuts it further at pauses and decodes the chunks concurrently.
     static let pieceSeconds: Double = 150
     /// WhisperKit's VAD chunker drops whatever follows its last cut when that
     /// is a second or less. Two seconds of silence at the end of every piece
     /// make any real remainder longer than that, so nothing audible is lost.
+    /// WhisperKit only: some TinyASR models hear a "thank you" in that silence.
     static let tailPaddingSeconds: Double = 2
 
     private let engine: TranscriptionEngine
@@ -39,7 +40,7 @@ actor FileTranscriber {
 
     func transcribe(
         file url: URL,
-        model: WhisperModel,
+        model: SpeechModel,
         language: String?,
         onEvent: @escaping @Sendable (Event) -> Void
     ) async throws -> Output {
@@ -53,7 +54,10 @@ actor FileTranscriber {
         onEvent(.started)
 
         let sampleRate = AudioFileReader.sampleRate
-        let padding = [Float](repeating: 0, count: Int(Self.tailPaddingSeconds * sampleRate))
+        let padding: [Float] = switch model.source {
+        case .whisperKit: Array(repeating: 0, count: Int(Self.tailPaddingSeconds * sampleRate))
+        case .tinyASR: []
+        }
         var carry: [Float] = []
         var consumed = 0
         var parts: [String] = []

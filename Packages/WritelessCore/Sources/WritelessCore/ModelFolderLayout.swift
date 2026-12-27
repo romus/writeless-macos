@@ -1,12 +1,14 @@
 import Foundation
 
-/// Where WhisperKit's Hub client puts files under our download base, and how to
-/// tell — offline — whether a model is usable.
+/// Where model files live under our download base, and how to tell — offline —
+/// whether a model is usable.
 ///
-/// Layout: `<base>/models/argmaxinc/whisperkit-coreml/<folder>/` for the model,
+/// WhisperKit's layout: `<base>/models/argmaxinc/whisperkit-coreml/<folder>/` for the model,
 /// `<base>/models/<tokenizerRepo>/` for the tokenizer, and
 /// `<base>/models/argmaxinc/whisperkit-coreml/.cache/huggingface/download/<folder>/`
 /// for download metadata and `.incomplete` parts.
+///
+/// TinyASR's, which is ours to choose: `<base>/models/TelegramMessenger/TinyASR/<revision>/`.
 public enum ModelFolderLayout {
     public static let modelRepo = "argmaxinc/whisperkit-coreml"
     /// Written after a model has loaded successfully once, so the app can tell a
@@ -59,10 +61,10 @@ public enum ModelFolderLayout {
 
     public static func hasTokenizer(
         base: URL,
-        model: WhisperModel,
+        repo: String,
         fileManager: FileManager = .default
     ) -> Bool {
-        fileManager.fileExists(atPath: tokenizerFile(base: base, repo: model.tokenizerRepo).path)
+        fileManager.fileExists(atPath: tokenizerFile(base: base, repo: repo).path)
     }
 
     public static func hasLoadedBefore(
@@ -82,6 +84,26 @@ public enum ModelFolderLayout {
     ) -> Int64 {
         directorySize(modelFolder(base: base, folder: folder), fileManager: fileManager)
             + directorySize(downloadCacheFolder(base: base, folder: folder), fileManager: fileManager)
+    }
+
+    /// The revision is part of the path: a retrained model keeps its file sizes,
+    /// so nothing else would tell an outdated download from a current one. One
+    /// folder for all packs, because they share two of their files.
+    public static func tinyASRFolder(base: URL) -> URL {
+        base.appending(path: "models").appending(path: TinyASRCatalog.repo)
+            .appending(path: String(TinyASRCatalog.revision.prefix(7)))
+    }
+
+    /// Files are unpacked aside and moved into place whole, so one of the right
+    /// size is one that arrived.
+    public static func hasFile(
+        _ file: TinyASRFile,
+        base: URL,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        let path = tinyASRFolder(base: base).appending(path: file.name).path
+        let size = (try? fileManager.attributesOfItem(atPath: path)[.size] as? Int64) ?? nil
+        return size == file.unpackedBytes
     }
 
     /// Everything under the download base: every model, the Hub's partial

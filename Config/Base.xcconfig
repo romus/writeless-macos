@@ -10,6 +10,8 @@ PRODUCT_MODULE_NAME = Writeless
 
 INFOPLIST_KEY_CFBundleDisplayName = Write Less
 INFOPLIST_KEY_LSUIElement = YES
+// Settings shows this line too, in LegalFooter.
+INFOPLIST_KEY_NSHumanReadableCopyright = © 2026 romus
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_NSMicrophoneUsageDescription = Write Less listens only while you record, to transcribe your speech on this Mac.
 INFOPLIST_KEY_NSDocumentsFolderUsageDescription = Write Less saves transcripts of your recordings here.

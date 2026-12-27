@@ -103,7 +103,7 @@ final class Preferences {
         let storedShortcut = (defaults.data(forKey: Key.shortcut))
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
         shortcut = storedShortcut ?? .default
-        modelID = WhisperModelCatalog.model(forPreference: defaults.string(forKey: Key.model)).id
+        modelID = SpeechModelCatalog.id(forPreference: defaults.string(forKey: Key.model))
         languageCode = defaults.string(forKey: Key.language) ?? LanguageCatalog.automaticCode
         inputDevice = (defaults.data(forKey: Key.inputDevice))
             .flatMap { try? JSONDecoder().decode(InputDevice.self, from: $0) }
@@ -116,8 +116,9 @@ final class Preferences {
         customTranscriptFolder = defaults.string(forKey: Key.customTranscriptFolder)
     }
 
-    var model: WhisperModel { WhisperModelCatalog.model(forPreference: modelID) }
+    /// TinyASR has a file per group of languages, so the language matters too.
+    var model: SpeechModel { SpeechModelCatalog.model(forPreference: modelID, language: languageCode) }
 
-    /// The value handed to WhisperKit: `nil` asks it to detect the language.
-    var decodingLanguage: String? { LanguageCatalog.decodingLanguage(forPreference: languageCode) }
+    /// The value handed to the engine: `nil` asks it to detect the language.
+    var decodingLanguage: String? { LanguageCatalog.decodingLanguage(forPreference: languageCode, modelID: modelID) }
 }

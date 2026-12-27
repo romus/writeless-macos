@@ -5,7 +5,9 @@ import Testing
 
 @Suite("Model folder layout")
 struct ModelFolderLayoutTests {
-    private let model = WhisperModelCatalog.default
+    private let model = WhisperKitModel(
+        folder: "openai_whisper-large-v3-v20240930_626MB", tokenizerRepo: "openai/whisper-large-v3"
+    )
 
     private func makeBase() throws -> URL {
         let base = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -103,14 +105,14 @@ struct ModelFolderLayoutTests {
         defer { try? FileManager.default.removeItem(at: base) }
 
         try populate(base: base, folder: model.folder)
-        #expect(!ModelFolderLayout.hasTokenizer(base: base, model: model))
+        #expect(!ModelFolderLayout.hasTokenizer(base: base, repo: model.tokenizerRepo))
 
         let tokenizer = ModelFolderLayout.tokenizerFile(base: base, repo: model.tokenizerRepo)
         try FileManager.default.createDirectory(
             at: tokenizer.deletingLastPathComponent(), withIntermediateDirectories: true
         )
         try Data("{}".utf8).write(to: tokenizer)
-        #expect(ModelFolderLayout.hasTokenizer(base: base, model: model))
+        #expect(ModelFolderLayout.hasTokenizer(base: base, repo: model.tokenizerRepo))
     }
 
     @Test("Progress counts partially downloaded files too")

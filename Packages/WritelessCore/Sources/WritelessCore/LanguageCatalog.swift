@@ -127,17 +127,37 @@ public enum LanguageCatalog {
         all.first { $0.code == code }
     }
 
-    /// The value handed to WhisperKit: `nil` means "detect the language".
-    public static func decodingLanguage(forPreference preference: String?) -> String? {
-        guard let preference, preference != automaticCode, language(code: preference) != nil else {
-            return nil
-        }
-        return preference
+    private static let tinyASR = all.filter { TinyASRCatalog.pack(for: $0.code) != nil }
+
+    /// The languages a model can be pinned to, sorted by name.
+    public static func languages(forModelID id: String) -> [WhisperLanguage] {
+        id == SpeechModelCatalog.tinyASRID ? tinyASR : all
+    }
+
+    /// The value handed to the engine: `nil` means "detect the language", which
+    /// is also what a language this model doesn't have turns into.
+    public static func decodingLanguage(forPreference preference: String?, modelID: String) -> String? {
+        languages(forModelID: modelID).first { $0.code == preference }?.code
     }
 
     /// Label for the Language popup.
-    public static func displayName(forPreference preference: String?) -> String {
-        guard let code = decodingLanguage(forPreference: preference) else { return "Automatic" }
-        return language(code: code)?.name ?? "Automatic"
+    public static func displayName(forPreference preference: String?, modelID: String) -> String {
+        decodingLanguage(forPreference: preference, modelID: modelID)
+            .flatMap(language(code:))?.name ?? "Automatic"
+    }
+
+    /// Whisper detects any of its languages; TinyASR only a few, so Settings
+    /// says which. `nil` when there is nothing to explain.
+    public static func detectionSubtitle(
+        forPreference preference: String?,
+        modelID: String,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> String? {
+        guard modelID == SpeechModelCatalog.tinyASRID,
+              decodingLanguage(forPreference: preference, modelID: modelID) == nil
+        else { return nil }
+        let names = TinyASRCatalog.detectedLanguages(preferredLanguages: preferredLanguages)
+            .compactMap { language(code: $0)?.name }
+        return "Detects " + names.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
     }
 }

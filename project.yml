@@ -13,6 +13,8 @@ packages:
     exactVersion: 1.1.0
   WritelessCore:
     path: Packages/WritelessCore
+  CTinyASR:
+    path: Packages/CTinyASR
 
 targets:
   Writeless:
@@ -20,6 +22,11 @@ targets:
     platform: macOS
     sources:
       - path: Writeless
+      # The GPL wants its text to travel with the binary.
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
     configFiles:
       Debug: Config/Debug.xcconfig
       Release: Config/Release.xcconfig
@@ -28,6 +35,8 @@ targets:
         product: WhisperKit
       - package: WritelessCore
         product: WritelessCore
+      - package: CTinyASR
+        product: CTinyASR
     settings:
       base:
         ARCHS: arm64
