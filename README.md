@@ -4,6 +4,13 @@ Speech to text in the macOS menu bar. Press a shortcut, talk, press it again —
 transcript lands on your clipboard, ready to paste. Everything runs on your Mac:
 no account, no network after the model is downloaded.
 
+| Press ⌥⌘Space and talk | Press it again, then ⌘V |
+|---|---|
+| ![An empty reply window; below it, the recording capsule with a red dot, a waveform and the time 0:11](docs/images/dictate.png) | ![The same window with the dictated English text pasted in; the capsule says "Copied — press ⌘V"](docs/images/paste.png) |
+
+The text in the second picture is what the default model made of 15 seconds of English
+speech, with nothing corrected by hand.
+
 Version 2 is a native Swift rewrite. [Version 1](https://github.com/romus/writeless) was Python.
 
 ## Requirements
@@ -51,6 +58,8 @@ the system one off in System Settings → Keyboard → Keyboard Shortcuts.
 ## Settings
 
 Open them from the menu, or press ⌘, while it is open.
+
+<img src="docs/images/settings.png" width="420" alt="The Write Less settings window">
 
 | Setting | Notes |
 |---|---|
@@ -100,16 +109,6 @@ Releases are ad-hoc signed by default. To use a real identity:
 
 ```bash
 make zip SIGN_IDENTITY="Developer ID Application: …"
-```
-
-## Layout
-
-```
-Writeless/            the app: menu bar, settings, pill, audio, transcription
-Packages/WritelessCore/  pure logic (shortcuts, catalogs, speech gate, phase machine) + tests
-Config/               xcconfigs: version, bundle ids, signing
-Packages/CTinyASR/    the prebuilt tinyasr library
-scripts/              app icon (make icon), Homebrew cask, local signing, tinyasr build
 ```
 
 ## License
